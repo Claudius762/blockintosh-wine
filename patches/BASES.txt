@@ -1,14 +1,15 @@
-wine.patch (arm64): MetalSharp Wine src/wine 1d67b2fac5e023b78b241ff006fe30db9dec9638 (MetalSharp Wine 14.0)
-wine-x86_64.patch: MetalSharp Wine src/wine-x86_64 8f94e616550e3b4321f255f702e89fd5044dd858 (WineForge 12.0-rc1 +
-  MetalSharp; MetalSharp Wine 14.0)
+wine.patch (arm64): MetalSharp Wine src/wine fd68ac7c0611e34f83c2ede1614b05d448afbb12 (MetalSharp Wine 15.0)
+wine-x86_64.patch: MetalSharp Wine src/wine-x86_64 b966080aa955b3914899a8a69c7919221cb86ca2 (WineForge 12.0-rc1 +
+  MetalSharp; MetalSharp Wine 15.0)
 0001-default-vkd3d-feature-level-12_2.patch: included in both of the above
-Graphics, unpatched, as MetalSharp Wine 14.0 (320b7056ff2) ships them:
-  MetalVulkan 8.1 5744f9fb15aa09490fdbac87fac1d219222af19f: the VKD3D / DXVK lane (VKD3D-Proton for D3D12, DXVK for
-    D3D11 down to D3D3) and its MoltenVK, with the lane's signed NGX core and NVAPI
-  Mullion 9d73e8ae1117ef853091df03e5d7b22762b171dd (aaf2tbz/mullion metalsharp-2.1-main, LLVM 23), NGX cores signed
+Graphics, unpatched, as MetalSharp Wine 15.0 ships them:
+  MetalVulkan 3ae9e30db8412d8bb61d291d11e406294684319e (after 12.0): the VKD3D / DXVK lane (VKD3D-Proton for D3D12,
+    DXVK for D3D11 down to D3D3) and its MoltenVK, with the lane's signed NGX core and NVAPI
+  Mullion a0a4ddfc (15.0 pins 03cb3a2a0ce35a13a5d5d97d7973b5b5faaf4075, the same code for Windows; aaf2tbz/mullion
+    metalsharp-2.1-main, LLVM 23), NGX cores signed
     by its Sign NGX cores workflow
-  WineMetalGL 4.6.0 (82d0177a)
-  FEX 91e29acefa53db44869bbcc0fc60ed43dfb83a51
-  D3DMetal (x86_64): Game Porting Toolkit 3.0 and 4.0 beta 3, unmodified
+  WineMetalGL 726c9322d54874596c19a7094e8c434306d5fb46 (after 4.8.0)
+  FEX a30542b0cdf82bc47c055d8c62b29baa56d6a4d5
+  D3DMetal: Game Porting Toolkit 4.0 beta 4 (both builds, macOS 27 and later) and 3.0 (x86_64), unmodified
 intel/ (Blockintosh Wine Intel): not MetalSharp Wine. Upstream WineHQ 11.20 (wine-11.20.tar.xz), DXVK 3.1.1 with
   intel/patches/dxvk-3.1.1-moltenvk-macos13.patch, MoltenVK 1.4.2 (Khronos release), SDL2 2.32.10

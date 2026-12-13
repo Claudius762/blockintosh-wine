@@ -2,18 +2,29 @@
 
 What each Blockintosh Wine release changed from the one before. The [releases](https://github.com/aaf2tbz/blockintosh-wine/releases) have the downloads.
 
-## 8.2, from 8.1
+## 9.0, from 8.1
 
-- **Shift + mouse wheel** (`patches/wine.patch`, `patches/wine-x86_64.patch`, `winemac`): macOS turns a mouse
-  wheel's vertical scroll into a horizontal one while Shift is held, so Windows programs got `WM_MOUSEHWHEEL` and
-  Minecraft's hotbar didn't scroll while sneaking. A wheel without a gesture phase now stays vertical with Shift
-  held, as on Windows (`WM_MOUSEWHEEL` with `MK_SHIFT`). A trackpad's or Magic Mouse's sideways scroll is unchanged.
-- **Clicks below the pointer after starting in full screen** (`winemac`): `windowDidEnterFullScreen:` now always
-  sends Windows the frame AppKit settled on. On a display with a camera housing, full screen puts the window below
-  the housing; Windows kept it at the screen's top, so every click landed below the pointer until full screen was
-  toggled.
-- Both built for arm64 and x86_64; the Shift + wheel change was not yet tested by hand with a mouse.
-- Everything else is 8.1's.
+- **Base**: MetalSharp Wine 15.0 (14.0 before). See the
+  [MetalSharp Wine 15.0 notes](https://github.com/metalsharp/MetalSharp-Wine/releases/tag/v15.0). For Minecraft:
+  - **Mouse and trackpad**: MetalSharp Wine now fixes these itself, so Blockintosh's own versions are gone:
+    - camera motion lost when the game re-centres the cursor (8.1's trackpad patch);
+    - Shift + mouse wheel scrolling sideways, so the hotbar didn't move while sneaking (written for 8.2, which was
+      never released).
+  - **Clicks landing below the pointer in full screen** on a display with a camera housing (also written for 8.2):
+    Windows now sees the area below the housing as the screen.
+  - **Displays**: a resolution change is scaled by Wine and leaves the Mac's own mode alone; frames are paced by the
+    display's refresh rate, except on D3DMetal.
+  - **MetalVulkan 3ae9e30d** (from 8.1), **Mullion a0a4ddfc** (from 9d73e8ae) and **WineMetalGL 726c9322** (from
+    4.6.0). Mullion's saved pipelines no longer fill the game's memory, and its converted shaders survive a restart.
+  - **FEX a30542b0** (from 91e29ace): 95 changes, for speed and correctness.
+  - **D3DMetal on arm64** for the first time (Game Porting Toolkit 4.0 beta 4, `GRAPHICS_BACKEND=d3dmetal`, macOS 27
+    and later). On x86_64, beta 4 replaces beta 3: its folder is now `share/metalsharp/runtime/d3dmetal-gptk4-beta4`.
+- **Wine** (`patches/wine.patch`, `patches/wine-x86_64.patch`): what is left of Blockintosh's changes, on 15.0's
+  sources: the game host chain, ray tracing and feature level defaults, touch input, the Window menu and icon, saved
+  resolutions, full-screen presentation and the FEX MetalFX scale. Both patches now use 15.0's own Metal layer class.
+  The build string is `wine-12.0-rc1 (Blockintosh Wine 9.0)`.
+- The patched gst-libav (`patches/gst-libav`) is the one 8.0 and 8.1 had: GStreamer is still 1.26.7.
+- **Intel**: unchanged from 7.0.
 
 ## 8.1, from 8.0
 
