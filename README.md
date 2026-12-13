@@ -15,12 +15,14 @@ the runtimes, for anyone working on Blockintosh or curious how it runs.
     12, DXVK for Direct3D 11 down to 3, on MoltenVK.
   - **DLSS** through MetalFX's temporal scaler, at the scale `METALSHARP_DLSS_SCALE` names (Performance,
     Balanced, Quality, ...), on the VKD3D lane and on Mullion.
-  - Mullion 9d73e8ae (LLVM 23, its performance switches on) and WineMetalGL 4.6.0.
+  - **D3DMetal**: Apple's Direct3D 12 and 11 from Game Porting Toolkit 4.0 beta 4, unmodified and Apple-signed, for
+    64-bit programs on macOS 27 and later (`GRAPHICS_BACKEND=d3dmetal`).
+  - Mullion a0a4ddfc (LLVM 23, its performance switches on) and WineMetalGL 726c9322 (after 4.8.0).
 - **x86_64 (Rosetta)**, `Blockintosh Wine x86_64.app`: MetalSharp Wine's x86_64 Wine 12.0-rc1 under Rosetta 2.
-  - **D3DMetal**: Apple's Direct3D 12 and 11 from Game Porting Toolkit 3.0 and 4.0 beta 3, unmodified and
+  - **D3DMetal**: Apple's Direct3D 12 and 11 from Game Porting Toolkit 3.0 and 4.0 beta 4, unmodified and
     Apple-signed, with Apple's `nvngx-on-metalfx` for DLSS.
-  - Mullion 9d73e8ae (Direct3D 12, 11 and 10, with ray tracing and DLSS on MetalFX), the VKD3D / DXVK lane
-    (MetalVulkan, Direct3D 12 down to 3) and WineMetalGL 4.6.0.
+  - Mullion a0a4ddfc (Direct3D 12, 11 and 10, with ray tracing and DLSS on MetalFX), the VKD3D / DXVK lane
+    (MetalVulkan, Direct3D 12 down to 3) and WineMetalGL 726c9322.
 - **Intel (experimental)**, `Blockintosh Wine Intel.app`: for Intel Macs, which the two builds above can't run on.
   It is not MetalSharp Wine: upstream Wine 11.20 with DXVK 3.1.1 patched for MoltenVK, SDL2 for controllers, and
   Minecraft's Direct3D 11 renderer. macOS 10.15 or later. A Direct3D 12 lane (VKD3D-Proton on MetalVulkan's
@@ -34,7 +36,8 @@ macOS 26.4 or later. The x86_64 build needs Rosetta 2.
 
 | Release | Base | Graphics | Blockintosh |
 |---|---|---|---|
-| [8.1](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1) (latest) | MetalSharp Wine 14.0; Intel: as 7.0 | as 8.0 | Raw mouse motion from a trackpad's own deltas |
+| [9.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v9.0) (latest) | MetalSharp Wine 15.0; Intel: as 7.0 | MetalVulkan 3ae9e30d (after 12.0), Mullion a0a4ddfc, WineMetalGL 726c9322 (after 4.8.0); arm64 D3DMetal | Mouse, wheel and full-screen fixes now come from MetalSharp Wine |
+| [8.1](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.1) | MetalSharp Wine 14.0; Intel: as 7.0 | as 8.0 | Raw mouse motion from a trackpad's own deltas |
 | [8.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v8.0) | MetalSharp Wine 14.0; Intel: as 7.0 | MetalVulkan 8.1, Mullion 9d73e8ae, WineMetalGL 4.6.0 | |
 | [7.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v7.0) | MetalSharp Wine 12.0; Intel: Wine 11.20 + DXVK 3.1.1 + VKD3D-Proton | MetalVulkan f11586d1, Mullion 6336fc32, WineMetalGL 4.5.0 | |
 | [6.0](https://github.com/aaf2tbz/blockintosh-wine/releases/tag/v6.0) | MetalSharp Wine 11.0 | MetalVulkan 7.0, Mullion e2c7adc1, WineMetalGL 4.1.0 | |
@@ -83,7 +86,7 @@ The x86_64 build is installed the same way (`build_runtime.install_runtime_app`)
 
 On the x86_64 build, Blockintosh's Rosetta lanes pick the renderer with:
 - `CX_ACTIVE_GRAPHICS_BACKEND=d3dmetal`, with `WINE_GPTK_LIBD3DSHARED_PATH` naming a D3DMetal's
-  `external/libd3dshared.dylib` (in `share/metalsharp/runtime/d3dmetal-gptk3` or `d3dmetal-gptk4-beta3`);
+  `external/libd3dshared.dylib` (in `share/metalsharp/runtime/d3dmetal-gptk3` or `d3dmetal-gptk4-beta4`; before 9.0, `d3dmetal-gptk4-beta3`);
 - `CX_ACTIVE_GRAPHICS_BACKEND=dxmt`, for Mullion.
 
 `GRAPHICS_BACKEND=vkd3d` selects the VKD3D / DXVK lane.

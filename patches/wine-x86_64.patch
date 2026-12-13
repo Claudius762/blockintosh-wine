@@ -1,10 +1,10 @@
 diff --git a/BLOCKINTOSH_VERSION b/BLOCKINTOSH_VERSION
 new file mode 100644
-index 00000000..b8eb0263
+index 00000000..dd98ee6c
 --- /dev/null
 +++ b/BLOCKINTOSH_VERSION
 @@ -0,0 +1 @@
-+8.1
++9.0
 diff --git a/configure b/configure
 index 302df7d6..e6099bb7 100755
 --- a/configure
@@ -71,11 +71,11 @@ index b7aeb471..23b0fa37 100644
  }
  
 diff --git a/dlls/ntdll/unix/loader.c b/dlls/ntdll/unix/loader.c
-index 5bda52ec..26b7bfd6 100644
+index 7eb79abb..c76c988e 100644
 --- a/dlls/ntdll/unix/loader.c
 +++ b/dlls/ntdll/unix/loader.c
-@@ -335,6 +335,37 @@ static void set_metalsharp_runtime_defaults(void)
-                                             "../../share/metalsharp/runtime/d3dmetal-gptk4-beta3", NULL };
+@@ -336,6 +336,37 @@ static void set_metalsharp_runtime_defaults(void)
+                                             "../../share/metalsharp/runtime/d3dmetal-gptk4-beta4", NULL };
      char *dir;
  
 +    /* Blockintosh Wine: VKD3D-Proton reports feature level 12_2 (DirectX 12 Ultimate) by default. MoltenVK's
@@ -112,7 +112,7 @@ index 5bda52ec..26b7bfd6 100644
      if (!dll_dir) return;
      /* MoltenVK logs its whole feature list at info level on every instance; keep errors only */
      setenv( "MVK_CONFIG_LOG_LEVEL", "1", 0 );
-@@ -1601,6 +1632,8 @@ static char *resolve_vkd3d_lane_pe_path( const char *module, USHORT machine )
+@@ -1602,6 +1633,8 @@ static char *resolve_vkd3d_lane_pe_path( const char *module, USHORT machine )
  
      if (!vkd3d_lane_enabled()) return NULL;
      name = name ? name + 1 : module;
@@ -122,7 +122,7 @@ index 5bda52ec..26b7bfd6 100644
      {
          for (i = 0; i < ARRAY_SIZE(vkd3d_names); i++)
 diff --git a/dlls/ntdll/unix/saved_resolution.c b/dlls/ntdll/unix/saved_resolution.c
-index 85a00623..562c3c71 100644
+index dd2ce4ac..945e8b78 100644
 --- a/dlls/ntdll/unix/saved_resolution.c
 +++ b/dlls/ntdll/unix/saved_resolution.c
 @@ -255,6 +255,24 @@ static void init_launched_by( const char *exe )
@@ -161,23 +161,10 @@ index 85a00623..562c3c71 100644
      if (!files[0] && !files[1] && !lines[0] && !swapchain) return;
      for (i = 0; i < 2; i++)
 diff --git a/dlls/winemac.drv/cocoa_app.h b/dlls/winemac.drv/cocoa_app.h
-index c92e5527..ccd614c2 100644
+index 420a8d13..e1056858 100644
 --- a/dlls/winemac.drv/cocoa_app.h
 +++ b/dlls/winemac.drv/cocoa_app.h
-@@ -68,6 +68,12 @@ @interface WineApplicationController : NSObject <NSApplicationDelegate>
-     WineWindow* mouseCaptureWindow;
-     BOOL forceNextMouseMoveAbsolute;
-     double mouseMoveDeltaX, mouseMoveDeltaY;
-+
-+    /* Blockintosh: raw (WM_INPUT) motion from NSEvent deltas when no GCMouse supplies it. */
-+    double rawMotionRemainderX, rawMotionRemainderY;
-+    BOOL rawWarpPending;
-+    CGPoint rawWarpTo;
-+    NSTimeInterval rawWarpTimeBefore, rawWarpTimeAfter;
-     NSUInteger unmatchedMouseDowns;
- 
-     NSTimeInterval lastScrollTime;
-@@ -76,6 +82,8 @@ @interface WineApplicationController : NSObject <NSApplicationDelegate>
+@@ -86,6 +86,8 @@ @interface WineApplicationController : NSObject <NSApplicationDelegate>
      NSMutableDictionary* originalDisplayModes;
      NSMutableDictionary* latentDisplayModes;
      BOOL displaysCapturedForFullscreen;
@@ -187,10 +174,22 @@ index c92e5527..ccd614c2 100644
      NSArray*    cursorFrames;
      int         cursorFrame;
 diff --git a/dlls/winemac.drv/cocoa_app.m b/dlls/winemac.drv/cocoa_app.m
-index 66b170aa..d79e5024 100644
+index 5475e28a..4ce2f521 100644
 --- a/dlls/winemac.drv/cocoa_app.m
 +++ b/dlls/winemac.drv/cocoa_app.m
-@@ -467,7 +467,9 @@ - (void) dealloc
+@@ -325,7 +325,10 @@ static void update_notch_backdrops(BOOL active)
+         {
+             if ([window isKindOfClass:[WineWindow class]] && ((WineWindow*)window).fullscreen &&
+                 [window isVisible] && [window isOnActiveSpace] && ![window isMiniaturized] &&
+-                [window screen] == screen && [window level] > NSMainMenuWindowLevel)
++                [window screen] == screen &&
++                /* Blockintosh's fullscreen window stays below an auto-hidden menu bar */
++                ([window level] > NSMainMenuWindowLevel ||
++                 [NSApp presentationOptions] & NSApplicationPresentationAutoHideMenuBar))
+             {
+                 covering = (WineWindow*)window;
+                 break;
+@@ -613,7 +616,9 @@ - (void) dealloc
  
      - (void) transformProcessToForeground:(BOOL)activateIfTransformed
      {
@@ -201,7 +200,7 @@ index 66b170aa..d79e5024 100644
          {
              NSMenu* mainMenu;
              NSMenu* submenu;
-@@ -546,7 +548,10 @@ - (void) transformProcessToForeground:(BOOL)activateIfTransformed
+@@ -692,7 +697,10 @@ - (void) transformProcessToForeground:(BOOL)activateIfTransformed
              [NSApp setMainMenu:mainMenu];
              [NSApp setWindowsMenu:submenu];
  
@@ -213,7 +212,7 @@ index 66b170aa..d79e5024 100644
          }
      }
  
-@@ -948,6 +953,38 @@ - (void) adjustWindowLevels
+@@ -1096,6 +1104,39 @@ - (void) adjustWindowLevels
  
      - (void) updateFullscreenWindows
      {
@@ -249,124 +248,21 @@ index 66b170aa..d79e5024 100644
 +            fullscreenPresentationActive = FALSE;
 +        }
 +
++        /* Blockintosh: after the presentation is decided, which the cover of the housing's strip goes by */
+         update_notch_backdrops([NSApp isActive]);
+ 
          if (capture_displays_for_fullscreen && [NSApp isActive])
-         {
-             BOOL anyFullscreen = FALSE;
-@@ -1419,6 +1456,8 @@ - (BOOL) setCursorPosition:(CGPoint)pos
-             // the local events suppression interval to 0 for the warp.  That's
-             // deprecated, but I'm not aware of any other way.  For good
-             // measure, we do both.
-+            NSTimeInterval timeBeforeWarp = [[NSProcessInfo processInfo] systemUptime];
-+
-             CGSetLocalEventsSuppressionInterval(0);
-             ret = (CGWarpMouseCursorPosition(pos) == kCGErrorSuccess);
-             CGSetLocalEventsSuppressionInterval(0.25);
-@@ -1426,6 +1465,11 @@ - (BOOL) setCursorPosition:(CGPoint)pos
-             {
-                 lastSetCursorPositionTime = [[NSProcessInfo processInfo] systemUptime];
- 
-+                rawWarpPending = TRUE;
-+                rawWarpTo = pos;
-+                rawWarpTimeBefore = timeBeforeWarp;
-+                rawWarpTimeAfter = lastSetCursorPositionTime;
-+
-                 CGAssociateMouseAndMouseCursorPosition(true);
-             }
-         }
-@@ -1580,11 +1624,82 @@ - (void) handleWindowDrag:(WineWindow*)window begin:(BOOL)begin
-         macdrv_release_event(event);
-     }
- 
-+    /* Blockintosh: raw (WM_INPUT) motion for a pointing device that is not a GCMouse (a trackpad).
-+     *
-+     * Without a GCMouse, raw motion used to be what the server made of the cooked events: the
-+     * event's cursor position minus the server's.  A game that re-centres the cursor for mouse
-+     * look broke that: moves from before the warp were discarded (motion lost), and one already
-+     * on its way was measured from the new centre (motion counted too large).  The camera
-+     * jiggled.  Send the device's own deltas instead, as the GCMouse path does, and leave the
-+     * cooked events to the cursor.
-+     *
-+     * A warp shows up in the delta of the first event after it.  That event's motion is taken
-+     * from its location instead, which is the warp's target plus what the device has moved
-+     * since.  An event stamped while the warp was being made could be either side of it: of
-+     * the two readings, the one that is wrong is off by the whole jump, so take the smaller. */
-+    - (void) postRawMotionForEvent:(NSEvent*)anEvent
-+    {
-+        WineWindow* window;
-+        macdrv_event* event;
-+        double scale = retina_on ? 2 : 1;
-+        double deltaX = [anEvent deltaX];
-+        double deltaY = [anEvent deltaY];
-+        int x, y;
-+
-+        if (macdrv_gcmouse_input_active())
-+        {
-+            rawWarpPending = FALSE;
-+            rawMotionRemainderX = rawMotionRemainderY = 0;
-+            return;
-+        }
-+
-+        if (rawWarpPending && [anEvent timestamp] >= rawWarpTimeBefore)
-+        {
-+            CGPoint location = CGEventGetLocation([anEvent CGEvent]);
-+            double sinceWarpX = location.x - rawWarpTo.x;
-+            double sinceWarpY = location.y - rawWarpTo.y;
-+
-+            if ([anEvent timestamp] > rawWarpTimeAfter)
-+            {
-+                deltaX = sinceWarpX;
-+                deltaY = sinceWarpY;
-+                rawWarpPending = FALSE;
-+            }
-+            else if (fabs(sinceWarpX) + fabs(sinceWarpY) < fabs(deltaX) + fabs(deltaY))
-+            {
-+                deltaX = sinceWarpX;
-+                deltaY = sinceWarpY;
-+                rawWarpPending = FALSE;
-+            }
-+        }
-+
-+        /* deltaY is already flipped */
-+        rawMotionRemainderX += deltaX * scale;
-+        rawMotionRemainderY += deltaY * scale;
-+        x = (int)rawMotionRemainderX;
-+        y = (int)rawMotionRemainderY;
-+        if (!x && !y) return;
-+        rawMotionRemainderX -= x;
-+        rawMotionRemainderY -= y;
-+
-+        window = mouseCaptureWindow ?: [self frontWineWindow];
-+        if (![window isKindOfClass:[WineWindow class]]) return;
-+
-+        event = macdrv_create_event(MOUSE_MOVED_RAW, window);
-+        event->mouse_moved.x = x;
-+        event->mouse_moved.y = y;
-+        event->mouse_moved.time_ms = [self ticksForEventTime:[anEvent timestamp]];
-+        [window.queue postEvent:event];
-+        macdrv_release_event(event);
-+    }
-+
-     - (void) handleMouseMove:(NSEvent*)anEvent
-     {
-         WineWindow* targetWindow;
-         BOOL drag = [anEvent type] != NSEventTypeMouseMoved;
- 
-+        [self postRawMotionForEvent:anEvent];
-+
-         if ([windowsBeingDragged count])
-             targetWindow = nil;
-         else if (mouseCaptureWindow)
-@@ -2552,6 +2667,8 @@ - (void)applicationDidResignActive:(NSNotification *)notification
+@@ -2981,6 +3022,8 @@ - (void)applicationDidResignActive:(NSNotification *)notification
          }
  
          [self releaseMouseCapture];
 +        [self updateFullscreenWindows];
 +        [self adjustWindowLevels:NO];
-     }
  
-     - (void) applicationDidUnhide:(NSNotification*)aNotification
+         macdrv_gcmouse_update_target(false);
+     }
 diff --git a/dlls/winemac.drv/cocoa_fullscreen.m b/dlls/winemac.drv/cocoa_fullscreen.m
-index f4afbd53..6d88df5d 100644
+index f033bb93..3e009d3e 100644
 --- a/dlls/winemac.drv/cocoa_fullscreen.m
 +++ b/dlls/winemac.drv/cocoa_fullscreen.m
 @@ -55,6 +55,9 @@ - (void) update;
@@ -401,10 +297,10 @@ index 288f0fd8..f5d76113 100644
      - (void) postKeyEvent:(NSEvent *)theEvent;
      - (void) postBroughtForwardEvent;
 diff --git a/dlls/winemac.drv/cocoa_window.m b/dlls/winemac.drv/cocoa_window.m
-index 7907b502..cc4221d6 100644
+index 4dfd806c..4c323cc0 100644
 --- a/dlls/winemac.drv/cocoa_window.m
 +++ b/dlls/winemac.drv/cocoa_window.m
-@@ -393,6 +393,169 @@ - (NSFocusRingType) focusRingType
+@@ -395,6 +395,169 @@ - (NSFocusRingType) focusRingType
  @end
  
  
@@ -574,7 +470,7 @@ index 7907b502..cc4221d6 100644
  @implementation WineContentView
  
  @synthesize everHadGLContext = _everHadGLContext;
-@@ -406,6 +569,12 @@ - (instancetype) initWithFrame:(NSRect)frame
+@@ -408,6 +571,12 @@ - (instancetype) initWithFrame:(NSRect)frame
              [self setWantsLayer:YES];
              [self setLayerRetinaProperties:retina_on];
              [self setAutoresizesSubviews:NO];
@@ -587,7 +483,7 @@ index 7907b502..cc4221d6 100644
          }
          return self;
      }
-@@ -1161,11 +1330,27 @@ - (void) adjustFeaturesForState
+@@ -1163,11 +1332,27 @@ - (void) adjustFeaturesForState
              [self setMovable:[self allowsMovingWithMaximized:maximized]];
      }
  
@@ -616,7 +512,7 @@ index 7907b502..cc4221d6 100644
              style & NSWindowStyleMaskResizable && !(style & NSWindowStyleMaskUtilityWindow) && !maximized &&
              !(self.parentWindow || self.latentParentWindow)))
          {
-@@ -1195,6 +1380,12 @@ - (void) setWindowFeatures:(const struct macdrv_window_features*)wf
+@@ -1197,6 +1382,12 @@ - (void) setWindowFeatures:(const struct macdrv_window_features*)wf
          NSUInteger currentStyle = [self styleMask];
          NSUInteger newStyle = style_mask_for_features(wf) | (currentStyle & ~usedStyles);
          newStyle = macdrv_cocoa_fullscreen_style(self, newStyle);
@@ -629,7 +525,7 @@ index 7907b502..cc4221d6 100644
  
          self.preventsAppActivation = wf->prevents_app_activation;
  
-@@ -1291,13 +1482,11 @@ - (NSInteger) minimumLevelForActive:(BOOL)active
+@@ -1293,13 +1484,11 @@ - (NSInteger) minimumLevelForActive:(BOOL)active
  
              captured = (fullscreen || [self screen]) && [[WineApplicationController sharedController] areDisplaysCaptured];
  
@@ -647,7 +543,7 @@ index 7907b502..cc4221d6 100644
                  if (self.floating)
                      level++;
              }
-@@ -1955,7 +2144,7 @@ - (void) doOrderOut
+@@ -1957,7 +2146,7 @@ - (void) doOrderOut
      - (void) updateFullscreen
      {
          NSRect contentRect = [self contentRectForFrameRect:self.wine_fractionalFrame];
@@ -656,7 +552,7 @@ index 7907b502..cc4221d6 100644
  
          if (nowFullscreen != fullscreen)
          {
-@@ -2487,8 +2676,8 @@ - (BOOL) validateMenuItem:(NSMenuItem *)menuItem
+@@ -2489,8 +2678,8 @@ - (BOOL) validateMenuItem:(NSMenuItem *)menuItem
  
          if ([menuItem action] == @selector(makeKeyAndOrderFront:))
              ret = [self isKeyWindow] || (!self.disabled && !self.noForeground);
@@ -667,7 +563,7 @@ index 7907b502..cc4221d6 100644
  
          return ret;
      }
-@@ -2630,7 +2819,7 @@ - (void) toggleFullScreen:(id)sender
+@@ -2632,7 +2821,7 @@ - (void) toggleFullScreen:(id)sender
      {
          TRACE("win %p/%p\n", self.hwnd, self);
  
@@ -676,7 +572,7 @@ index 7907b502..cc4221d6 100644
              [super toggleFullScreen:sender];
      }
  
-@@ -2840,6 +3029,17 @@ - (void) applicationDidUnhide
+@@ -2842,6 +3031,17 @@ - (void) applicationDidUnhide
      /*
       * ---------- NSWindowDelegate methods ----------
       */
@@ -694,7 +590,7 @@ index 7907b502..cc4221d6 100644
      - (NSSize) window:(NSWindow*)window willUseFullScreenContentSize:(NSSize)proposedSize
      {
          TRACE("win %p/%p size (%g,%g)\n", self.hwnd, self, proposedSize.width, proposedSize.height);
-@@ -2937,6 +3137,8 @@ - (void) windowDidEnterFullScreen:(NSNotification*)notification
+@@ -2939,6 +3139,8 @@ - (void) windowDidEnterFullScreen:(NSNotification*)notification
          enteringFullScreen = FALSE;
          enteredFullScreenTime = [[NSProcessInfo processInfo] systemUptime];
          macdrv_cocoa_fullscreen_transition(self, YES, YES, NO);
@@ -703,7 +599,7 @@ index 7907b502..cc4221d6 100644
          /* Native activation can reset clipping without changing Win32 geometry. */
          if (macdrv_cocoa_fullscreen_managed(self))
              [self postWindowFrameChanged:self.frame fullscreen:TRUE resizing:FALSE skipSizeMove:TRUE];
-@@ -2949,6 +3151,7 @@ - (void) windowDidExitFullScreen:(NSNotification*)notification
+@@ -2951,6 +3153,7 @@ - (void) windowDidExitFullScreen:(NSNotification*)notification
          TRACE("win %p/%p\n", self.hwnd, self);
  
          exitingFullScreen = FALSE;
@@ -711,7 +607,7 @@ index 7907b502..cc4221d6 100644
          [self setFrameAndWineFrame:nonFullscreenFrame];
          [self windowDidResize:nil];
          macdrv_cocoa_fullscreen_transition(self, NO, YES, NO);
-@@ -2963,6 +3166,9 @@ - (void) windowDidFailToEnterFullScreen:(NSWindow*)window
+@@ -2965,6 +3168,9 @@ - (void) windowDidFailToEnterFullScreen:(NSWindow*)window
          enteringFullScreen = FALSE;
          enteredFullScreenTime = 0;
          macdrv_cocoa_fullscreen_transition(self, YES, YES, YES);
@@ -721,7 +617,7 @@ index 7907b502..cc4221d6 100644
          if (pendingOrderOut)
              [self doOrderOut];
      }
-@@ -3099,9 +3305,11 @@ - (void) windowWillEnterFullScreen:(NSNotification*)notification
+@@ -3101,9 +3307,11 @@ - (void) windowWillEnterFullScreen:(NSNotification*)notification
      {
          TRACE("win %p/%p\n", self.hwnd, self);
  
@@ -734,7 +630,7 @@ index 7907b502..cc4221d6 100644
      }
  
      - (void) windowWillExitFullScreen:(NSNotification*)notification
-@@ -3113,12 +3321,6 @@ - (void) windowWillExitFullScreen:(NSNotification*)notification
+@@ -3115,12 +3323,6 @@ - (void) windowWillExitFullScreen:(NSNotification*)notification
          [self postWindowFrameChanged:nonFullscreenFrame fullscreen:FALSE resizing:FALSE skipSizeMove:FALSE];
      }
  
@@ -747,7 +643,7 @@ index 7907b502..cc4221d6 100644
      - (void)windowWillMiniaturize:(NSNotification *)notification
      {
          TRACE("win %p/%p\n", self.hwnd, self);
-@@ -3637,7 +3839,7 @@ void macdrv_set_window_mask(WineWindow *window, CGRect rect)
+@@ -3639,7 +3841,7 @@ void macdrv_set_window_mask(WineWindow *window, CGRect rect)
  @autoreleasepool
  {
      OnMainThread(^{
@@ -756,7 +652,7 @@ index 7907b502..cc4221d6 100644
      });
  }
  }
-@@ -4015,7 +4217,7 @@ - (instancetype) initWithHwnd:(void*)newHwnd bounds:(CGRect)bounds
+@@ -4017,7 +4219,7 @@ - (instancetype) initWithHwnd:(void*)newHwnd bounds:(CGRect)bounds
          return nil;
      }
  
@@ -798,10 +694,10 @@ index 33e2d5cd..d3ff3060 100644
          macdrv_window_brought_forward(hwnd);
          break;
 diff --git a/dlls/winemac.drv/macdrv.h b/dlls/winemac.drv/macdrv.h
-index 6b98d4a1..84897d04 100644
+index be8c6ea0..0bc24d09 100644
 --- a/dlls/winemac.drv/macdrv.h
 +++ b/dlls/winemac.drv/macdrv.h
-@@ -310,6 +310,7 @@ extern void macdrv_ime_set_text(HWND hwnd, CFStringRef text, bool complete,
+@@ -313,6 +313,7 @@ extern void macdrv_ime_set_text(HWND hwnd, CFStringRef text, bool complete,
  extern void macdrv_mouse_button(HWND hwnd, const macdrv_event *event);
  extern void macdrv_mouse_moved(HWND hwnd, const macdrv_event *event);
  extern void macdrv_mouse_scroll(HWND hwnd, const macdrv_event *event);
@@ -810,10 +706,10 @@ index 6b98d4a1..84897d04 100644
  
  extern void macdrv_compute_keyboard_layout(struct macdrv_thread_data *thread_data);
 diff --git a/dlls/winemac.drv/macdrv_cocoa.h b/dlls/winemac.drv/macdrv_cocoa.h
-index 63b9df3f..92f26027 100644
+index 48928848..063bfb4d 100644
 --- a/dlls/winemac.drv/macdrv_cocoa.h
 +++ b/dlls/winemac.drv/macdrv_cocoa.h
-@@ -324,6 +324,7 @@ static inline CGPoint cgpoint_win_from_mac_screen(CGPoint point)
+@@ -335,6 +335,7 @@ extern CGDisplayModeRef macdrv_find_notch_twin(CFArrayRef modes, CGDisplayModeRe
      RELEASE_CAPTURE,
      STATUS_ITEM_MOUSE_BUTTON,
      STATUS_ITEM_MOUSE_MOVE,
@@ -821,7 +717,7 @@ index 63b9df3f..92f26027 100644
      WINDOW_BROUGHT_FORWARD,
      WINDOW_CLOSE_REQUESTED,
      WINDOW_DID_UNMINIMIZE,
-@@ -342,6 +343,12 @@ static inline CGPoint cgpoint_win_from_mac_screen(CGPoint point)
+@@ -353,6 +354,12 @@ extern CGDisplayModeRef macdrv_find_notch_twin(CFArrayRef modes, CGDisplayModeRe
      QUIT_REASON_SHUTDOWN,
  };
  
@@ -834,7 +730,7 @@ index 63b9df3f..92f26027 100644
  typedef uint64_t macdrv_event_mask;
  
  typedef struct macdrv_event {
-@@ -415,6 +422,13 @@ static inline CGPoint cgpoint_win_from_mac_screen(CGPoint point)
+@@ -430,6 +437,13 @@ extern CGDisplayModeRef macdrv_find_notch_twin(CFArrayRef modes, CGDisplayModeRe
              int                 x;
              int                 y;
          }                                           status_item_mouse_move;
@@ -849,10 +745,10 @@ index 63b9df3f..92f26027 100644
              bool no_activate;
          }                                           window_drag_begin;
 diff --git a/dlls/winemac.drv/macdrv_main.c b/dlls/winemac.drv/macdrv_main.c
-index eba98b60..5bb3d001 100644
+index 36fddff4..cdca2708 100644
 --- a/dlls/winemac.drv/macdrv_main.c
 +++ b/dlls/winemac.drv/macdrv_main.c
-@@ -400,6 +400,19 @@ static void setup_options(void)
+@@ -413,6 +413,19 @@ static void setup_options(void)
      if (!get_config_key(hkey, NULL, "RetinaMode", buffer, sizeof(buffer)))
          retina_enabled = IS_OPTION_TRUE(buffer[0]);
  
@@ -871,26 +767,12 @@ index eba98b60..5bb3d001 100644
 +    }
      retina_on = retina_enabled;
  
-     if (appkey) NtClose(appkey);
+     /* MetalSharp: Y shows Windows the whole of a display with a camera housing, the strip beside the housing
 diff --git a/dlls/winemac.drv/mouse.c b/dlls/winemac.drv/mouse.c
-index 7900958c..6b7ff0fd 100644
+index e6ea1870..af1c2ef5 100644
 --- a/dlls/winemac.drv/mouse.c
 +++ b/dlls/winemac.drv/mouse.c
-@@ -136,8 +136,11 @@ static void send_mouse_input(HWND hwnd, WineWindow *cocoa_window, UINT flags, in
-     input.mi.time           = time;
-     input.mi.dwExtraInfo    = 0;
- 
--    /* GCMouse provides WM_INPUT movement; keep NSEvents for legacy cursor updates without duplicating it. */
--    NtUserSendHardwareInput(hwnd, macdrv_gcmouse_input_active() ? SEND_HWMSG_RAWINPUT : 0, &input, 0);
-+    /* WM_INPUT movement comes as MOUSE_MOVED_RAW events, from GCMouse or, without one (a trackpad),
-+     * from the NSEvents' own deltas (Blockintosh: -[WineApplicationController postRawMotionForEvent:]).
-+     * These events carry only cooked cursor coordinates: they update the cursor, and their raw
-+     * event has zero movement, so that neither a cursor warp nor a click moves the camera. */
-+    NtUserSendHardwareInput(hwnd, SEND_HWMSG_RAWINPUT, &input, 0);
- }
- 
- 
-@@ -1004,6 +1007,44 @@ void macdrv_mouse_scroll(HWND hwnd, const macdrv_event *event)
+@@ -1045,6 +1045,44 @@ void macdrv_mouse_scroll(HWND hwnd, const macdrv_event *event)
  }
  
  
@@ -936,10 +818,10 @@ index 7900958c..6b7ff0fd 100644
   *              macdrv_release_capture
   *
 diff --git a/dlls/winemac.drv/window.c b/dlls/winemac.drv/window.c
-index 94ecaf7c..6df544ca 100644
+index 8bd8193f..655210df 100644
 --- a/dlls/winemac.drv/window.c
 +++ b/dlls/winemac.drv/window.c
-@@ -1507,6 +1507,7 @@ LRESULT macdrv_DesktopWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+@@ -1520,6 +1520,7 @@ LRESULT macdrv_DesktopWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
  void macdrv_DestroyWindow(HWND hwnd)
  {
      struct macdrv_win_data *data;
@@ -947,7 +829,7 @@ index 94ecaf7c..6df544ca 100644
  
      TRACE("%p\n", hwnd);
  
-@@ -1525,10 +1526,16 @@ void macdrv_DestroyWindow(HWND hwnd)
+@@ -1538,10 +1539,16 @@ void macdrv_DestroyWindow(HWND hwnd)
      }
  
      /* MS HACK 22435 */
@@ -965,7 +847,7 @@ index 94ecaf7c..6df544ca 100644
      free(data);
  }
  
-@@ -1985,6 +1992,9 @@ void macdrv_WindowPosChanged(HWND hwnd, HWND insert_after, HWND owner_hint, UINT
+@@ -2005,6 +2012,9 @@ void macdrv_WindowPosChanged(HWND hwnd, HWND insert_after, HWND owner_hint, UINT
      if (fullscreen || fullscreen != data->fullscreen)
      {
          CGRect rect = (fullscreen && !EqualRect(&data->rects.window, &data->rects.visible)) ? cgrect_from_rect(data->rects.window) : CGRectZero;
